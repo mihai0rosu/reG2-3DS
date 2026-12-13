@@ -18,6 +18,7 @@
 #include "sprite.hpp"
 #include <SDL3/SDL.h>
 #include <dinput.h>
+#include <algorithm>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -65,13 +66,18 @@ void DrawUnexplored(const View& v)
     using namespace PortExplored;
     const f32 cell = kCellBlocks * v.mPixelsPerBlock;
     const f32 left = v.mCentreX - v.mPlayerX * v.mPixelsPerBlock, top = v.mCentreY - v.mPlayerY * v.mPixelsPerBlock;
+    // Only the cells in the page, the rest is clipped.
+    const auto first = [cell](f32 from, f32 edge) { return std::max(0, static_cast<s32>(floorf((edge - from) / cell))); };
+    const auto last = [cell](f32 from, f32 edge) { return std::min(kCells, static_cast<s32>(ceilf((edge - from) / cell))); };
+    const s32 cx0 = first(left, v.mHole[0]), cx1 = last(left, v.mHole[2]);
+    const s32 cy0 = first(top, v.mHole[1]), cy1 = last(top, v.mHole[3]);
     std::vector<f32> xyuv;
-    for (s32 cy = 0; cy < kCells; cy++)
+    for (s32 cy = cy0; cy < cy1; cy++)
     {
-        for (s32 cx = 0; cx < kCells;)
+        for (s32 cx = cx0; cx < cx1;)
         {
             s32 end = cx;
-            while (end < kCells && !IsExplored((end + 0.5f) * kCellBlocks, (cy + 0.5f) * kCellBlocks))
+            while (end < cx1 && !IsExplored((end + 0.5f) * kCellBlocks, (cy + 0.5f) * kCellBlocks))
             {
                 end++;
             }
