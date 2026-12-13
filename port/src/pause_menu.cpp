@@ -361,6 +361,12 @@ void Preload()
     {
         LoadSoundData();
     }
+#if defined(__3DS__)
+    // The saves looked at now rather than when the menu opens: ListSaves keeps them until a save is written.
+    PortSaves::Entry saves[PortSaves::kMaxSaves];
+    bool cities[PortSaves::kNumCities];
+    PortOptionsMenu::ListSaves(NULL, saves, cities);
+#endif
 }
 
 void Release()

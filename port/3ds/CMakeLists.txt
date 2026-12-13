@@ -132,9 +132,11 @@ if(OPENDSP_DIR)
 endif()
 target_link_libraries(gta2 PRIVATE bink SDL3::SDL3-static ${opendsp} citro3d ctru m)
 # test_pad.cpp adds scripted buttons, sticks and touches to what SDL and the game read; platform_3ds.cpp shows SDL's
-# message boxes; stats_3ds.cpp times the main thread's sleeps; linear_lock.cpp puts the linear heap's calls under a lock.
+# message boxes; stats_3ds.cpp times the main thread's sleeps; linear_lock.cpp puts the linear heap's calls under a lock;
+# file_writes_3ds.cpp counts the saves' writes.
 target_link_options(gta2 PRIVATE -Wl,--wrap=hidScanInput,--wrap=hidKeysDown,--wrap=hidKeysUp,--wrap=hidCircleRead,--wrap=irrstCstickRead,--wrap=hidTouchRead,--wrap=SDL_ShowSimpleMessageBox,--wrap=svcSleepThread
-    -Wl,--wrap=linearAlloc,--wrap=linearMemAlign,--wrap=linearRealloc,--wrap=linearGetSize,--wrap=linearFree,--wrap=linearSpaceFree)
+    -Wl,--wrap=linearAlloc,--wrap=linearMemAlign,--wrap=linearRealloc,--wrap=linearGetSize,--wrap=linearFree,--wrap=linearSpaceFree
+    -Wl,--wrap=fopen,--wrap=opendir,--wrap=stat,--wrap=remove,--wrap=rename)
 
 # The Homebrew Launcher's title, description, author and 48x48 icon (lettering from Michroma, OFL; no game art).
 set(icon ${CMAKE_CURRENT_LIST_DIR}/icon.png)
