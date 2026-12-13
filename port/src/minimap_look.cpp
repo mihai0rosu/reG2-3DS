@@ -634,8 +634,9 @@ void DrawLensMap(const View& v, Slot slot)
         p[2] = (v.mPlayerX + sx * f / ppb) / kMapBlocks;
         p[3] = (v.mPlayerY + sy * f / ppb) / kMapBlocks;
     };
-    // Each corner of the mesh shown through the lens once, then each cell's two triangles from its corners.
-    const s32 kRings = 10, kSides = 48, kCells = 16;
+    // Each corner of the mesh shown through the lens once, then each cell's two triangles from its corners. Without a
+    // lens the map is flat: one ring or cell.
+    const s32 kRings = k > 0.0f ? 10 : 1, kSides = 48, kCells = k > 0.0f ? 16 : 1;
     const s32 across = v.mRound ? kSides : kCells, down = v.mRound ? kRings : kCells;
     std::vector<f32> corners(static_cast<size_t>(across + 1) * (down + 1) * 4);
     // Rings round the middle, the last a little past the hole to slide under the frame.
@@ -771,7 +772,12 @@ void ReadyScreen()
 
 f32 ScreenLens()
 {
+#if defined(__3DS__)
+    // Hardly seen on the bottom screen's 320x240, and its mesh is most of the minimap's CPU time on an Old 3DS.
+    return 0.0f;
+#else
     return Monitor() ? kScreenLens : 0.0f;
+#endif
 }
 
 void Lens(const View& v, f32* pDx, f32* pDy)
