@@ -443,6 +443,8 @@ void Scan(Chunk& c, s32 x0, s32 y0)
 {
     // Map_0x370::GetBlock, a column at a time.
     const gmp_compressed_map_32* pMap = gMap_0x370->mpDmap;
+    memset(sGrid, 0, sizeof(sGrid));
+    memset(sSides, 0, sizeof(sSides));
     for (s32 ly = -1; ly <= kChunkSize; ly++)
     {
         u16 rows[kLayers] = {};
@@ -453,15 +455,10 @@ void Scan(Chunk& c, s32 x0, s32 y0)
             const gmp_col_info* pCol = x >= 0 && x <= 255 && y >= 0 && y <= 255
                                            ? reinterpret_cast<const gmp_col_info*>(&pMap->mpColumn[pMap->mBase[y][x]])
                                            : 0;
-            for (s32 z = 0; z < kLayers; z++)
+            const s32 zEnd = !pCol ? 0 : pCol->mHeight < kLayers ? pCol->mHeight : kLayers;
+            for (s32 z = pCol ? pCol->mOffset : 0; z < zEnd; z++)
             {
                 u8& cell = sGrid[z][ly + 1][lx + 1];
-                cell = 0;
-                sSides[z][ly + 1][lx + 1] = 0;
-                if (!pCol || z >= pCol->mHeight || z < pCol->mOffset)
-                {
-                    continue;
-                }
                 const gmp_block_info* pBlock = &pMap->mBlock[pCol->mBlockd[z - pCol->mOffset]];
                 sSides[z][ly + 1][lx + 1] = (u8)((pBlock->mLeft ? 1 : 0) | (pBlock->mRight ? 2 : 0) | (pBlock->mTop ? 4 : 0) |
                                                  (pBlock->mBottom ? 8 : 0));
