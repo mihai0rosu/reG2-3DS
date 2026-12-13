@@ -1,4 +1,5 @@
 #include "pause_menu.hpp"
+#include "prof.hpp"
 #include "autosave.hpp"
 #include "retry.hpp"
 #include "Camera.hpp"
@@ -788,6 +789,7 @@ static void DrawMapAlone(f32 scale, const f32* pPage)
 
 static void DrawMapPage(f32 scale, const f32* pPage)
 {
+    PORT_PROF(kDrawHudMapPage);
     const f32 pageLeft = pPage[0], pageTop = pPage[1], width = pPage[2] - pPage[0], height = pPage[3] - pPage[1];
     const f32 margin = PortSettings::SafeArea();
     const bool stylus = PortHudScreen::LayoutPixels();

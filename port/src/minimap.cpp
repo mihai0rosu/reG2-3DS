@@ -1,6 +1,7 @@
 // The minimap in the HUD's bottom left corner in one of its skins, the MAP waypoint's arrow by the player, and the drawing
 // both maps share.
 #include "minimap.hpp"
+#include "prof.hpp"
 #include "minimap_internal.hpp"
 #include "Hud.hpp"
 #if defined(GTA2_PORT_SDL)
@@ -687,12 +688,19 @@ void Draw()
     v.mBleed = v.mRound ? 0.0f : v.mUi;
     const f32 clip[4] = {v.mHole[0] - v.mBleed, v.mHole[1] - v.mBleed, v.mHole[2] + v.mBleed, v.mHole[3] + v.mBleed};
     port_ClipMinimap(clip);
+    PORT_PROF(kDrawHudMinimap);
+    PORT_PROF_SECTION(kDrawHudMinimapMap);
     DrawScreenMap(v);
+    PORT_PROF_SECTION(kDrawHudMinimapThreats);
     DrawThreats(v);
+    PORT_PROF_SECTION(kDrawHudMinimapMarkers);
     DrawMarkers(v, ToF(pSprite->mZpos), false);
     DrawPlayer(v, pSprite, v.mCentreX, v.mCentreY);
+    PORT_PROF_SECTION(kDrawHudMinimapTurfs);
     DrawTurfs(v);
+    PORT_PROF_SECTION(kDrawHudMinimapOver);
     DrawScreenOver(v);
+    PORT_PROF_SECTION(kDrawHudMinimapFrame);
     port_ClipMinimap(NULL);
     if (skin.mGlass != kNumSlots)
     {
@@ -701,6 +709,7 @@ void Draw()
     SealFrame(skin.mFrame, skin.mInset);
     DrawFrame(v, skin, skin.mFrame, frameLeft, frameTop, width);
     DrawLamps(v, skin, frameLeft, frameTop, width);
+    PORT_PROF_END();
     sHidesArrows = PortSettings::MinimapOnly();
 #endif
 }

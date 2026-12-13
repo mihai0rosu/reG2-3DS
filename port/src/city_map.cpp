@@ -1,6 +1,7 @@
 // The pause menu's MAP: the whole city, moved and zoomed, gang territories tinted, the districts' names, the pins, phones
 // and targets, a waypoint, and a key of what the level has. The pause menu lays the page out and writes its texts.
 #include "minimap.hpp"
+#include "prof.hpp"
 #include "minimap_internal.hpp"
 #if defined(GTA2_PORT_SDL)
 #include "Game.hpp"
@@ -493,6 +494,7 @@ void ToggleCityWaypoint()
 
 bool DrawCityBase(f32 left, f32 top, f32 right, f32 bottom, f32 ui, const f32* pButtons)
 {
+    PORT_PROF(kDrawHudMapPageCity);
 #if defined(GTA2_PORT_SDL)
     spCitySprite = ReadySprite();
     if (!spCitySprite || sCityAcross <= 0)
@@ -521,7 +523,9 @@ bool DrawCityBase(f32 left, f32 top, f32 right, f32 bottom, f32 ui, const f32* p
             sCityY = ToF(spCitySprite->mXy.y);
         }
     }
+    PORT_PROF_SECTION(kDrawHudMapPageCityInput);
     const bool back = HandleInput(left, top, right, bottom, ui);
+    PORT_PROF_END();
 
     View& v = sCityView;
     v = IconView(ui);
@@ -535,8 +539,11 @@ bool DrawCityBase(f32 left, f32 top, f32 right, f32 bottom, f32 ui, const f32* p
     v.mPlayerY = sCityY;
     v.mPixelsPerBlock = height / sCityAcross;
     port_ClipMinimap(v.mHole);
+    PORT_PROF_SECTION(kDrawHudMapPageCityMap);
     DrawMap(v, true);
+    PORT_PROF_SECTION(kDrawHudMapPageCityUnexplored);
     DrawUnexplored(v);
+    PORT_PROF_END();
     port_ClipMinimap(NULL);
     return back;
 #else
@@ -557,6 +564,7 @@ void DrawCityMarkers()
     {
         return;
     }
+    PORT_PROF(kDrawHudMapPageMarkers);
     const View& v = sCityView;
     const f32 ui = v.mUi;
     // Under the markers where they are over the map, so that none is hidden.
