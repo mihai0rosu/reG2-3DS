@@ -1152,7 +1152,8 @@ void KeepRows(s32 minX, s32 minY, s32 maxX, s32 maxY, u32* pKeep, s32 words)
                 continue;
             }
             pRow[at >> 5] &= ~(skip << (at & 31));
-            if ((at & 31) > 32 - kChunkSize)
+            // The bits that spill into the next word, which is in the row whenever there are any (lo..hi).
+            if ((at & 31) > 32 - kChunkSize && skip >> (32 - (at & 31)))
             {
                 pRow[(at >> 5) + 1] &= ~(skip >> (32 - (at & 31)));
             }
