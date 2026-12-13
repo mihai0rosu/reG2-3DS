@@ -9,6 +9,7 @@
 #include "../port/src/lights.hpp"
 #include "../port/src/day_night.hpp"
 #include "../port/src/map_cache.hpp"
+#include <vector>
 #if !defined(__3DS__)
 // The 3DS has no ambient occlusion or FIRE SMOKE (OpenGL effects).
 #include "../port/src/fire_smoke.hpp"
@@ -3561,9 +3562,8 @@ void MapRenderer::ClearDrawnTileCount()
 static inline void AddToDrawListByVal(MapRenderer* pThis, s32 x, s32 y)
 {
 #if defined(GTA2_PORT)
-    // Port: the draw list stops at its end instead of overflowing, as a wide or zoomed out view can fill it, and
-    // leaves out the cells whose lid and walls the 3DS map cache draws.
-    if (pThis->mCurrDrawLayerSize >= static_cast<s32>(GTA2_COUNTOF(pThis->mDrawList)) || PortMapCache::SkipCell(x, y))
+    // Port: the draw list stops at its end instead of overflowing, as a wide or zoomed out view can fill it.
+    if (pThis->mCurrDrawLayerSize >= static_cast<s32>(GTA2_COUNTOF(pThis->mDrawList)))
     {
         return;
     }
@@ -3744,6 +3744,11 @@ void MapRenderer::Draw()
             const s32 cam_y = gViewCamera->mCurPos.mY.ToInt();
             const s32 x_rel_max = cam_x - min_x > max_x - cam_x ? cam_x - min_x : max_x - cam_x;
             const s32 y_rel_max = cam_y - min_y > max_y - cam_y ? cam_y - min_y : max_y - cam_y;
+            // The cells the walk keeps (the 3DS map cache draws the others' lid and walls), a bit each.
+            static std::vector<u32> sKeep;
+            const s32 keep_words = (max_x - min_x + 32) >> 5;
+            sKeep.resize(static_cast<size_t>(keep_words * (max_y - min_y + 1)));
+            PortMapCache::KeepRows(min_x, min_y, max_x, max_y, &sKeep[0], keep_words);
             for (s32 ypos_rel = 0; ypos_rel <= y_rel_max; ypos_rel++)
             {
                 for (s32 xpos_rel = 0; xpos_rel <= x_rel_max; xpos_rel++)
@@ -3754,7 +3759,9 @@ void MapRenderer::Draw()
                     {
                         const s32 x = xs[i & 1];
                         const s32 y = ys[i >> 1];
-                        if (x >= min_x && x <= max_x && y >= min_y && y <= max_y)
+                        const s32 dx = x - min_x;
+                        if (x >= min_x && x <= max_x && y >= min_y && y <= max_y &&
+                            (sKeep[(y - min_y) * keep_words + (dx >> 5)] >> (dx & 31)) & 1)
                         {
                             AddToDrawListByVal(this, x, y);
                         }

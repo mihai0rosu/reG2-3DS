@@ -96,6 +96,7 @@ struct Chunk
     std::vector<TexUse> textures;
     std::vector<TileUse> tiles;
     std::vector<u16> lids; // [layer][y][x], 0 where the cache has no lid
+    u16 lidRows[kLayers][kChunkSize]; // a bit per cell (x) of each row with a lid in lids
     // A bit per cell (x) of each row: RenderBlockAt would draw more than a lid the cache has, or more than the
     // lid and walls it has (walkWalls, while it draws the walls).
     u16 walk[kLayers][kChunkSize];
@@ -696,6 +697,15 @@ void Build(Chunk& c, s32 cx, s32 cy)
         }
     }
     sOrder.clear();
+    for (s32 i = 0; i < kLayers * kChunkSize; i++)
+    {
+        u16 row = 0;
+        for (s32 lx = 0; lx < kChunkSize; lx++)
+        {
+            row |= (u16)(c.lids[i * kChunkSize + lx] ? 1u << lx : 0);
+        }
+        c.lidRows[i / kChunkSize][i % kChunkSize] = row;
+    }
     PORT_PROF_END();
     c.built = true;
     c.dirty = false;
@@ -1095,29 +1105,75 @@ bool TakeLid(u16 lid)
     return false;
 }
 
-bool SkipCell(s32 x, s32 y)
+// The row's cells of the chunk the walk leaves out (RenderBlockAt would draw nothing there but a lid and walls the cache
+// draws), a bit per cell (x).
+u16 SkipBits(const Chunk& c, s32 ly)
 {
-    if (!sFrameOn)
+    if (!c.built || c.dirty || c.checkedFrame != sFrame)
     {
-        return false;
+        return 0;
     }
-    sCells++;
-    if (x < 0 || x > 255 || y < 0 || y > 255)
-    {
-        return false;
-    }
-    const Chunk& c = sChunks[y >> kChunkShift][x >> kChunkShift];
-    const s32 lx = x & (kChunkSize - 1), ly = y & (kChunkSize - 1);
     const bool walls = c.drawnFrame == sFrame && (c.walls >> sLayer) & 1;
-    if (!c.built || c.dirty || c.checkedFrame != sFrame || ((walls ? c.walkWalls : c.walk)[sLayer][ly] >> lx) & 1)
-    {
-        return false;
-    }
+    const u16 walk = (walls ? c.walkWalls : c.walk)[sLayer][ly];
     // A cached lid is drawn by EndLayer only in the chunks it draws this frame.
-    const bool skip = !c.lids[(sLayer * kChunkSize + ly) * kChunkSize + lx] || ((c.drawn >> sLayer) & 1 && !((c.farRows >> ly) & 1));
-    sSkipped += skip ? 1 : 0;
-    PORT_PROF_COUNT(kMcSkipped, skip ? 1 : 0);
-    return skip;
+    const bool lidsDrawn = (c.drawn >> sLayer) & 1 && !((c.farRows >> ly) & 1);
+    return (u16)(~walk & (lidsDrawn ? 0xFFFFu : ~c.lidRows[sLayer][ly]));
+}
+
+u32 Bits(u32 v)
+{
+    u32 n = 0;
+    for (; v; v &= v - 1)
+    {
+        n++;
+    }
+    return n;
+}
+
+void KeepRows(s32 minX, s32 minY, s32 maxX, s32 maxY, u32* pKeep, s32 words)
+{
+    for (s32 y = minY; y <= maxY; y++)
+    {
+        u32* pRow = pKeep + (y - minY) * words;
+        for (s32 w = 0; w < words; w++)
+        {
+            pRow[w] = 0xFFFFFFFFu;
+        }
+        // Off the map, RenderBlockAt clamps: the cells stay.
+        if (!sFrameOn || y < 0 || y > 255)
+        {
+            continue;
+        }
+        const s32 x0 = minX < 0 ? 0 : minX, x1 = maxX > 255 ? 255 : maxX;
+        sCells += (u32)(maxX - minX + 1);
+        for (s32 cx = x0 >> kChunkShift; cx <= x1 >> kChunkShift; cx++)
+        {
+            const s32 base = cx << kChunkShift;
+            const s32 lo = x0 > base ? x0 - base : 0, hi = x1 < base + kChunkSize - 1 ? x1 - base : kChunkSize - 1;
+            u32 skip = SkipBits(sChunks[y >> kChunkShift][cx], y & (kChunkSize - 1));
+            skip &= (0xFFFFu >> (kChunkSize - 1 - hi)) & (0xFFFFu << lo);
+            if (!skip)
+            {
+                continue;
+            }
+            const u32 skipped = Bits(skip);
+            sSkipped += skipped;
+            PORT_PROF_COUNT(kMcSkipped, skipped);
+            // Cell base + lx is bit base - minX + lx of the row (lo..hi keep it inside minX..maxX).
+            const s32 at = base - minX;
+            if (at < 0)
+            {
+                skip >>= -at;
+                pRow[0] &= ~skip;
+                continue;
+            }
+            pRow[at >> 5] &= ~(skip << (at & 31));
+            if ((at & 31) > 32 - kChunkSize)
+            {
+                pRow[(at >> 5) + 1] &= ~(skip >> (32 - (at & 31)));
+            }
+        }
+    }
 }
 
 void EndLayer(s32 z)
