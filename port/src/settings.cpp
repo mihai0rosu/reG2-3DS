@@ -1169,6 +1169,11 @@ bool Available(Id id)
             return P::Has(P::kSafeArea);
         case k3dSound:
             return P::Has(P::k3dSound);
+#if defined(__3DS__)
+        // Too fine for the 3DS's resolution to show.
+        case kBloodEffects:
+            return false;
+#endif
         case kTextureFilter:
 #if defined(__3DS__)
             // BILINEAR or PIXELATED in citro3d's renderer.
@@ -1543,7 +1548,7 @@ bool GunEffects()
 
 bool BloodEffects()
 {
-    return Screen(kBloodEffects) != 0;
+    return Available(kBloodEffects) && Screen(kBloodEffects) != 0;
 }
 
 // The original's max_frame_rate is not read: off, it ran the game as fast as the machine.
