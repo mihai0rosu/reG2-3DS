@@ -34,7 +34,7 @@ bool Monitor()
     return PortSettings::MinimapSkin() == 0;
 }
 
-// Its scanlines, flicker, rolling band and curve.
+// Its scanlines, flicker, rolling band, curve and glass.
 bool Crt()
 {
 #if defined(__3DS__)
@@ -845,19 +845,16 @@ void DrawScreenMap(const View& v)
 
 void DrawScreenOver(const View& screen)
 {
-    if (!Monitor())
+    if (!Crt())
     {
         return;
     }
     // Over the map's bleed too, so no strip of it shows untouched where the frame's edge falls between pixels.
     View v = screen;
     v.mHole[0] -= v.mBleed, v.mHole[1] -= v.mBleed, v.mHole[2] += v.mBleed, v.mHole[3] += v.mBleed;
-    if (Crt())
-    {
-        DrawScanlines(v, 0.16f);
-        DrawRect(v.mHole[0], v.mHole[1], v.mHole[2], v.mHole[3], Rgba(0, 0, 0, sFlicker * v.mAlpha));
-    }
-    if (Crt() && sRollTime < kRollSeconds)
+    DrawScanlines(v, 0.16f);
+    DrawRect(v.mHole[0], v.mHole[1], v.mHole[2], v.mHole[3], Rgba(0, 0, 0, sFlicker * v.mAlpha));
+    if (sRollTime < kRollSeconds)
     {
         const f32 h = v.mHole[3] - v.mHole[1], top = v.mHole[1] - kRollHeight * h + (1.0f + kRollHeight) * h * sRollTime / kRollSeconds;
         port_AddMinimap(true);
