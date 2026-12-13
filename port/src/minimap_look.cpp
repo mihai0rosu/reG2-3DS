@@ -34,6 +34,17 @@ bool Monitor()
     return PortSettings::MinimapSkin() == 0;
 }
 
+// Its scanlines, flicker, rolling band and curve.
+bool Crt()
+{
+#if defined(__3DS__)
+    // Too fine for the 3DS's low resolution: they only blur the map.
+    return false;
+#else
+    return Monitor();
+#endif
+}
+
 f32 sPulseTime;       // seconds into the pulse's period
 f32 sRollTime = 6.0f; // seconds into the rolling band's period, apart from the pulse
 f32 sFlicker;         // how much darker the screen is this moment
@@ -772,12 +783,7 @@ void ReadyScreen()
 
 f32 ScreenLens()
 {
-#if defined(__3DS__)
-    // Hardly seen on the bottom screen's 320x240, and its mesh is most of the minimap's CPU time on an Old 3DS.
-    return 0.0f;
-#else
-    return Monitor() ? kScreenLens : 0.0f;
-#endif
+    return Crt() ? kScreenLens : 0.0f;
 }
 
 void Lens(const View& v, f32* pDx, f32* pDy)
@@ -820,7 +826,7 @@ void DrawScreenMap(const View& v)
         return;
     }
     // The rolling band: the map again inside it, shifted.
-    if (sRollTime < kRollSeconds)
+    if (Crt() && sRollTime < kRollSeconds)
     {
         const f32 h = v.mHole[3] - v.mHole[1], top = v.mHole[1] - kRollHeight * h + (1.0f + kRollHeight) * h * sRollTime / kRollSeconds;
         const f32 band[4] = {v.mHole[0], fmaxf(top, v.mHole[1]), v.mHole[2], fminf(top + kRollHeight * h, v.mHole[3])};
@@ -846,9 +852,12 @@ void DrawScreenOver(const View& screen)
     // Over the map's bleed too, so no strip of it shows untouched where the frame's edge falls between pixels.
     View v = screen;
     v.mHole[0] -= v.mBleed, v.mHole[1] -= v.mBleed, v.mHole[2] += v.mBleed, v.mHole[3] += v.mBleed;
-    DrawScanlines(v, 0.16f);
-    DrawRect(v.mHole[0], v.mHole[1], v.mHole[2], v.mHole[3], Rgba(0, 0, 0, sFlicker * v.mAlpha));
-    if (sRollTime < kRollSeconds)
+    if (Crt())
+    {
+        DrawScanlines(v, 0.16f);
+        DrawRect(v.mHole[0], v.mHole[1], v.mHole[2], v.mHole[3], Rgba(0, 0, 0, sFlicker * v.mAlpha));
+    }
+    if (Crt() && sRollTime < kRollSeconds)
     {
         const f32 h = v.mHole[3] - v.mHole[1], top = v.mHole[1] - kRollHeight * h + (1.0f + kRollHeight) * h * sRollTime / kRollSeconds;
         port_AddMinimap(true);
