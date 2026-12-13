@@ -265,26 +265,14 @@ void TileUvs(u32 flags, f32 lo, f32 hi, f32 out[4][2])
     memcpy(out, cur, sizeof(cur));
 }
 
-// A draw call per layer, pass, page, blending and premultiplication (the key); in a group, the quads in the cells'
-// order.
-struct QuadOrder
-{
-    const void* bind;
-    u16 layerKey; // layer << 8 | pass << 4 | key
-    u16 index;    // in sFaces
-};
+// A draw call per layer, pass, page, blending and premultiplication; in a group, the quads in the cells' order. From the
+// top bits: layer << 4 | pass, the page (a 32-bit address), blending and premultiplication, the index in sFaces.
+typedef uint64_t QuadOrder;
+static_assert(sizeof(void*) == 4, "the page's address in 32 bits");
 
-bool OrderBefore(const QuadOrder& a, const QuadOrder& b)
+QuadOrder MakeOrder(const void* bind, u32 layerPass, u32 key, u32 index)
 {
-    if ((a.layerKey >> 4) != (b.layerKey >> 4))
-    {
-        return a.layerKey < b.layerKey;
-    }
-    if (a.bind != b.bind)
-    {
-        return a.bind < b.bind;
-    }
-    return a.layerKey != b.layerKey ? a.layerKey < b.layerKey : a.index < b.index;
+    return (uint64_t)layerPass << 52 | (uint64_t)(uintptr_t)bind << 20 | (uint64_t)key << 16 | index;
 }
 
 enum Side
@@ -617,8 +605,7 @@ void Build(Chunk& c, s32 cx, s32 cy)
             continue;
         }
         const u32 key = ((f.word & block_face::flat) ? 1u : 0u) | (sResolved[n].place.premultiplied ? 2u : 0u);
-        const QuadOrder o = {sResolved[n].place.bind, (u16)((f.z << 8) | ((lid ? kLidPass : 0) << 4) | key), (u16)n};
-        sOrder.push_back(o);
+        sOrder.push_back(MakeOrder(sResolved[n].place.bind, (u32)f.z << 4 | (lid ? kLidPass : 0), key, (u32)n));
         if (lid)
         {
             c.lids[(f.z * kChunkSize + f.ly) * kChunkSize + f.lx] = f.word;
@@ -627,7 +614,7 @@ void Build(Chunk& c, s32 cx, s32 cy)
         c.wallLayers |= (u8)(lid ? 0 : 1u << f.z);
     }
     PORT_PROF_SECTION(kDrawMapCacheBuildSort);
-    std::sort(sOrder.begin(), sOrder.end(), OrderBefore);
+    std::sort(sOrder.begin(), sOrder.end());
     PORT_PROF_SECTION(kDrawMapCacheBuildMesh);
     if (!sOrder.empty())
     {
@@ -651,9 +638,9 @@ void Build(Chunk& c, s32 cx, s32 cy)
             static const s32 kTri[6] = {0, 1, 2, 0, 2, 3};
             for (size_t i = 0; i < sOrder.size(); i++)
             {
-                const QuadOrder& o = sOrder[i];
-                const Face& f = sFaces[o.index];
-                const MapCacheMesh::TexturePlace& place = sResolved[o.index].place;
+                const u32 index = (u32)(sOrder[i] & 0xFFFF);
+                const Face& f = sFaces[index];
+                const MapCacheMesh::TexturePlace& place = sResolved[index].place;
                 const bool lid = f.side == kLid;
                 const f32(*uv)[2] = sUvs[f.side][f.word >> 13][f.far ? 1 : 0];
                 const u8 shade = lid ? gpMapRenderer->GetColour((f.word >> 10) & 3) : shades[f.side];
@@ -673,9 +660,9 @@ void Build(Chunk& c, s32 cx, s32 cy)
                 {
                     c.pVerts[i * 6 + k] = corners[kTri[k]];
                 }
-                if (i == 0 || o.layerKey != sOrder[i - 1].layerKey || o.bind != sOrder[i - 1].bind)
+                if (i == 0 || sOrder[i] >> 16 != sOrder[i - 1] >> 16)
                 {
-                    Group g = {f.z, lid ? kLidPass : 0, (s32)(i * 6), 0, sResolved[o.index].pTex, (f.word & block_face::flat) != 0, {}};
+                    Group g = {f.z, lid ? kLidPass : 0, (s32)(i * 6), 0, sResolved[index].pTex, (f.word & block_face::flat) != 0, {}};
                     c.groups.push_back(g);
                 }
                 // Per row first, summed into the vertices before each row below.
