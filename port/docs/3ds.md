@@ -830,7 +830,8 @@ between its layers). `GTA2_3DS_MAPCACHE` (on unless 0, `port/3ds/map_cache.cpp`;
 layer, which the walk draws first, so the picture stays the same. Animated or remapped tiles, textures not converted
 yet, chunks that a light past the shader's 44 reaches and the turned view stay with the game. The walk then leaves out
 of its draw list the cells whose `RenderBlockAt` would draw nothing, or nothing but such a lid (a bit per cell and
-layer kept with the chunk, on the heap). Azahar, frozen frames in ste, `draw.map` in ms:
+layer kept with the chunk, on the heap, which the walk reads a chunk row at a time). Azahar, frozen frames in ste,
+`draw.map` in ms:
 
 | | game | lids cached | and the cells left out | cells walked |
 |---|---|---|---|---|
