@@ -51,7 +51,7 @@ bool sStepped;
 // As at a church: off a job and out of a kill frenzy, and neither dead, arrested nor burning.
 bool SafeState()
 {
-    if (!PortSettings::Autosave() || !gGame_0x40 || !gScriptManager || IsNetworkGame() || gGameSession.IsBonusStage() ||
+    if (!gGame_0x40 || !gScriptManager || IsNetworkGame() || gGameSession.IsBonusStage() ||
         gGame_0x40->IsExitTimerSet())
     {
         return false;
@@ -83,7 +83,7 @@ bool SafeSpot(bool quitting)
 
 bool Safe(bool quitting)
 {
-    return SafeState() && SafeSpot(quitting);
+    return PortSettings::Autosave() && SafeState() && SafeSpot(quitting);
 }
 
 // Font pixels (layout pixels) to whole screen pixels, as the HUD font's own texels land.
@@ -223,7 +223,7 @@ void AfterStep()
     }
 }
 
-const wchar_t* QuitSaveBlocked()
+const wchar_t* SaveBlocked()
 {
     PortSaves::Spot spot;
     if (!SafeState())
@@ -235,16 +235,26 @@ const wchar_t* QuitSaveBlocked()
     return SafeSpot(true) || PortRetry::LastSteadySpot(&spot) ? NULL : L"NOT HERE";
 }
 
+// Mid-jump, getting into a car, in water: where he last stood or drove steady instead.
+static bool SaveHere(const char* pWhy, bool checked)
+{
+    PortSaves::Spot spot;
+    const bool here = SafeSpot(true);
+    return (here || PortRetry::LastSteadySpot(&spot)) && Save(pWhy, here ? NULL : &spot, checked);
+}
+
 bool SaveToQuit()
 {
-    if (SafeSpot(true))
+    return SaveHere("save and quit", false);
+}
+
+void SaveNow()
+{
+    if (!SaveBlocked() && SaveHere("save game", true))
     {
-        return Save("save and quit");
+        sShown = kShowSteps;
+        sFailedShown = 0;
     }
-    // Mid-jump, getting into a car, in water: where he last stood or drove steady instead.
-    PortSaves::Spot spot;
-    PortRetry::LastSteadySpot(&spot);
-    return Save("save and quit", &spot);
 }
 
 void SaveOnClose()
@@ -253,23 +263,18 @@ void SaveOnClose()
     {
         return;
     }
-    if (QuitSaveBlocked())
+    if (!PortSettings::Autosave() || SaveBlocked())
     {
         LogNone("closed by the system", "AUTOSAVE off, a job or frenzy, or no safe spot");
         return;
     }
-    PortSaves::Spot spot;
-    const bool here = SafeSpot(true);
-    if (here || PortRetry::LastSteadySpot(&spot))
-    {
-        Save("closed by the system", here ? NULL : &spot, true);
-    }
+    SaveHere("closed by the system", true);
 }
 
 void AreaFinished()
 {
     PortSaves::Spot spot;
-    if (SafeState() && PortRetry::SpotAway(&spot))
+    if (PortSettings::Autosave() && SafeState() && PortRetry::SpotAway(&spot))
     {
         Save("area finished", &spot);
     }

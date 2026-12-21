@@ -217,7 +217,7 @@ do, or what their value does (PRESET, LIGHTING, FRAME LIMIT, CONTROLS, AIM CAMER
 In a game, Escape opens the same menu as a pause menu, with RESUME, RADIO (in a car with a radio: its station by
 name, Left and Right or Enter to change it, as PREVIOUS STATION and NEXT STATION do), MAP (the city, also M in game; see
 [docs/minimap](docs/minimap/README.md#in-the-game)), STATISTICS (the original pause screen's lines),
-MISSION TRANSCRIPT (the last mission messages, newest first), LOAD GAME and QUIT GAME. The hints under the pages show the keys, or once a pad is used its
+MISSION TRANSCRIPT (the last mission messages, newest first), LOAD GAME, SAVE GAME and QUIT GAME. The hints under the pages show the keys, or once a pad is used its
 buttons: PlayStation's symbols on a PlayStation pad, otherwise Xbox's pictures with the letters
 printed on the pad (a Nintendo pad's bottom button is B), from SDL's pad type and button labels.
 The bottom right corner shows the player's position in the map's blocks (X, Y and Z, his car's in one).
@@ -232,6 +232,8 @@ Saves are kept per city, in `player/`:
   (if the save fails, SAVE FAILED and the game goes on); it is greyed during a job or a frenzy, when
   wasted, busted or burning (NOT NOW), or with no firm ground to save on (NOT HERE). QUIT and closing
   the window save nothing.
+- The pause menu's SAVE GAME, under LOAD GAME, writes the same autosave after a question and the game goes on, also with
+  AUTOSAVE off. It is greyed as SAVE AND QUIT is, its page saying why; not in a bonus stage or a network game.
 - RETRY JOBS (`port_retry`) keeps a checkpoint taken as a job or a kill frenzy starts. After a failure,
   the pause menu offers RETRY JOB or RETRY FRENZY (RESTART while it runs), with the job's name, the
   money then and how long ago. Passing it, a church save or a new game deletes the checkpoint.

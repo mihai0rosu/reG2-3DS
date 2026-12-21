@@ -38,6 +38,7 @@ enum Result
     kReadyChosen,
     kVotedYes,
     kVotedNo,
+    kSaveGame,
 };
 
 // The gamepad gave the last input.
@@ -91,6 +92,9 @@ void OpenSaves(const PortSaves::Entry* pEntries, s32 count, const bool* pCities)
 void OfferQuitChoices(const wchar_t* pBlocked);
 // After Open in game: LOAD GAME under STATISTICS if there is a save, a question then that page; Back goes back.
 void OfferSaves(const PortSaves::Entry* pEntries, s32 count, const bool* pCities);
+// After Open in game: SAVE GAME under LOAD GAME, a question then kSaveGame; greyed with that reason (English) if not NULL.
+// The question names the city whose autosave it replaces, -1 if none.
+void OfferSaveGame(const wchar_t* pBlocked, s32 replacedCity);
 bool OnSaves();
 const PortSaves::Entry& SelectedSave();
 

@@ -281,7 +281,7 @@ void Close()
 bool Closes(PortMenu::Result result)
 {
     return result == PortMenu::kClosed || result == PortMenu::kQuitGame || result == PortMenu::kRetryCheckpoint ||
-        result == PortMenu::kLoadSave || result == PortMenu::kSaveAndQuitGame;
+        result == PortMenu::kLoadSave || result == PortMenu::kSaveAndQuitGame || result == PortMenu::kSaveGame;
 }
 
 void Apply(PortMenu::Result result)
@@ -313,6 +313,10 @@ void Apply(PortMenu::Result result)
     if (result == PortMenu::kQuitGame || (result == PortMenu::kSaveAndQuitGame && PortAutosave::SaveToQuit()))
     {
         gGame_0x40->ExitGameNoBonus(1, GameExitType::PlayerQuit_2);
+    }
+    if (result == PortMenu::kSaveGame)
+    {
+        PortAutosave::SaveNow();
     }
     if (result == PortMenu::kRetryCheckpoint)
     {
@@ -507,10 +511,21 @@ bool HandleKey(s32 action, Player* pPlayer)
         {
             PortSaves::Entry saves[PortSaves::kMaxSaves];
             bool cities[PortSaves::kNumCities];
-            PortMenu::OfferSaves(saves, PortOptionsMenu::ListSaves(NULL, saves, cities), cities);
+            const s32 count = PortOptionsMenu::ListSaves(NULL, saves, cities);
+            PortMenu::OfferSaves(saves, count, cities);
+            const wchar_t* pBlocked = PortAutosave::SaveBlocked();
+            s32 replaced = -1;
+            for (s32 i = 0; i < count; i++)
+            {
+                if (saves[i].mKind == PortSaves::kAutosave && saves[i].mMainStage == gGameSession.GetMainStageIdx())
+                {
+                    replaced = saves[i].mMainStage;
+                }
+            }
+            PortMenu::OfferSaveGame(pBlocked, replaced);
             if (PortSettings::Autosave())
             {
-                PortMenu::OfferQuitChoices(PortAutosave::QuitSaveBlocked());
+                PortMenu::OfferQuitChoices(pBlocked);
             }
         }
         if (!gGame_0x40->IsPaused())

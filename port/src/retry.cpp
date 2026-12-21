@@ -432,10 +432,8 @@ void AfterStep()
     sLastFrenzy = frenzy;
     if (InGame() && ++sSteps % kSampleSteps == 0)
     {
-        if (PortSettings::Retry() || PortSettings::Autosave())
-        {
-            TakeSample();
-        }
+        // Whatever the settings: SAVE GAME uses the last one.
+        TakeSample();
         if (PortSettings::KfRespawn())
         {
             ParkFrenzyCars();

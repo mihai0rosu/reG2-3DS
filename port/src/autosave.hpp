@@ -1,5 +1,6 @@
 // AUTOSAVE (settings.hpp): the city's autosave (saves.hpp) once a job or frenzy is over and the player is safe,
-// and on the pause menu's SAVE AND QUIT; SAVING at the top of the screen after it.
+// and on the pause menu's SAVE AND QUIT; also the pause menu's SAVE GAME, whatever the setting; SAVING at the top of the
+// screen after it.
 #pragma once
 
 namespace PortAutosave
@@ -8,10 +9,12 @@ namespace PortAutosave
 void Start();
 // After each logic step.
 void AfterStep();
-// SAVE AND QUIT, as the pause menu opens: NULL if the player can be saved now, else why not (English, to translate).
-const wchar_t* QuitSaveBlocked();
+// SAVE GAME and SAVE AND QUIT, as the pause menu opens: NULL if the player can be saved now, else why not (English, to translate).
+const wchar_t* SaveBlocked();
 // SAVE AND QUIT chosen: false if the save failed.
 bool SaveToQuit();
+// SAVE GAME chosen: the city's autosave, checked before it replaces the last one; the game goes on.
+void SaveNow();
 // The system closes the game (the 3DS's HOME Menu), between two logic steps: SAVE AND QUIT's save, checked before it
 // replaces the last one, if the player can be saved now; nothing otherwise.
 void SaveOnClose();

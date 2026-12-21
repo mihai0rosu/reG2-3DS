@@ -62,6 +62,7 @@ enum Page
     kMapPage,
     kSavesPage,
     kLoadPage,
+    kSaveGamePage,
     kQuitPage,
     kPlayersPage,
     kNumPages,
@@ -80,6 +81,7 @@ enum Kind
     kRetry,
     kContinue,
     kSaveAndQuit,
+    kSaveNow,
     kRadio,
     kReady,
     kVoteYes,
@@ -96,7 +98,7 @@ struct Item
 
 const s32 kMaxItems = 21;
 const wchar_t* const kTitles[kNumPages] = {L"OPTIONS", L"GAME", L"GRAPHICS", L"DISPLAY", L"SOUND", L"CONTROLS", L"STATISTICS",
-                                           L"MISSION TRANSCRIPT", L"MAP", L"LOAD GAME", L"LOAD GAME", L"QUIT GAME", L"PLAYERS"};
+                                           L"MISSION TRANSCRIPT", L"MAP", L"LOAD GAME", L"LOAD GAME", L"SAVE GAME", L"QUIT GAME", L"PLAYERS"};
 
 // The game's 12 controls; SCORES: held, a network game's scoreboard (compat/src/pad.cpp), its pad input Back; then the
 // radio's, which the pause menu takes (StationKey).
@@ -174,6 +176,10 @@ const wchar_t* sRadio;
 // QUIT GAME's choices offered, and why SAVE AND QUIT is greyed, NULL if it is not.
 bool sQuitChoices;
 const wchar_t* sQuitBlocked;
+// SAVE GAME offered, why it is greyed (NULL if it is not), and the city whose autosave it replaces, -1 if none.
+bool sSaveGame;
+const wchar_t* sSaveBlocked;
+s32 sReplacedCity;
 // A network game's menu (OfferNetwork): READY (1) or NOT READY (2), the open vote.
 bool sNetwork;
 s32 sReady;
@@ -262,6 +268,10 @@ s32 Items(Page page, Item* pItems)
             {
                 pItems[n++] = Item{kGoTo, kLoadPage, false};
             }
+            if (inGame && sSaveGame)
+            {
+                pItems[n++] = Item{kGoTo, kSaveGamePage, false};
+            }
             for (s32 page = sNetwork ? kGraphicsPage : kGamePage; page <= kControlsPage; page++)
             {
                 // Not a page with nothing the platform has, its BACK alone.
@@ -299,6 +309,10 @@ s32 Items(Page page, Item* pItems)
             break;
         case kLoadPage:
             pItems[n++] = Item{kContinue, 0, false};
+            pItems[n++] = Item{kBack, 1, false};
+            break;
+        case kSaveGamePage:
+            pItems[n++] = Item{kSaveNow, 0, false};
             pItems[n++] = Item{kBack, 1, false};
             break;
         case kQuitPage:
@@ -381,6 +395,7 @@ const wchar_t* EnglishName(const Item& item)
             }
             return sRetry == PortSaves::kBeforeFrenzy ? L"RETRY FRENZY" : L"RETRY JOB";
         case kContinue:
+        case kSaveNow:
             return L"CONTINUE";
         case kRadio:
             return L"RADIO";
@@ -643,8 +658,8 @@ void GoTo(Page page)
         sColumn = PadMode() ? kPadColumn : kKeyColumn;
     }
     sPage = page;
-    // LOAD GAME's question on CANCEL, as the frontend's; QUIT GAME's choices on CANCEL if SAVE AND QUIT is greyed.
-    sSelected[page] = page == kLoadPage ? 1 : (page == kQuitPage && sQuitBlocked ? 2 : 0);
+    // LOAD GAME's and SAVE GAME's questions on CANCEL, as the frontend's; QUIT GAME's choices on CANCEL if SAVE AND QUIT is greyed.
+    sSelected[page] = page == kLoadPage || page == kSaveGamePage ? 1 : (page == kQuitPage && sQuitBlocked ? 2 : 0);
 }
 
 // In game the saves page goes back to the pause menu.
@@ -809,6 +824,10 @@ bool IsEnabled(const Item& item)
     if (item.mKind == kSaveAndQuit)
     {
         return !sQuitBlocked;
+    }
+    if (item.mKind == kSaveNow)
+    {
+        return !sSaveBlocked;
     }
     return item.mKind != kSetting || PortSettings::Enabled(static_cast<PortSettings::Id>(item.mArg));
 }
@@ -1271,10 +1290,10 @@ void GetLayout(Layout* pLayout)
     {
         pLayout->mLineStep = step;
         // BACK under the statistics, the briefs or NO MESSAGES YET; the saves under the tabs, BACK under NO SAVE; LOAD GAME's
-        // choices under its two lines.
+        // and SAVE GAME's choices under their two lines.
         f32 y = ListTop() + (sPage == kStatsPage ? sStatRows * kStatStep + kGapStep - kLineStep : 0);
         y += sPage == kTranscriptPage ? Max(sTranscript, kLineStep) + kGapStep - kLineStep : 0;
-        y += sPage == kLoadPage ? kLineStep + kGapStep : 0;
+        y += sPage == kLoadPage || sPage == kSaveGamePage ? kLineStep + kGapStep : 0;
         y += saves ? (count == 1 ? kTabsStep - kHeadingsStep + kGapStep : kTabsStep) : 0;
         for (s32 i = 0; i < count; i++)
         {
@@ -1608,6 +1627,7 @@ void Open()
     sNumSaves = 0;
     sQuitChoices = false;
     sQuitBlocked = NULL;
+    sSaveGame = false;
     sRadio = NULL;
     sNetwork = false;
     sReady = 0;
@@ -1703,6 +1723,13 @@ void OfferQuitChoices(const wchar_t* pBlocked)
 {
     sQuitChoices = true;
     sQuitBlocked = pBlocked;
+}
+
+void OfferSaveGame(const wchar_t* pBlocked, s32 replacedCity)
+{
+    sSaveGame = true;
+    sSaveBlocked = pBlocked;
+    sReplacedCity = replacedCity;
 }
 
 void OfferSaves(const PortSaves::Entry* pEntries, s32 count, const bool* pCities)
@@ -1879,6 +1906,8 @@ Result HandleInput(Input input)
                     return kEntered;
                 case kSaveAndQuit:
                     return IsEnabled(item) ? kSaveAndQuitGame : kNothing;
+                case kSaveNow:
+                    return IsEnabled(item) ? kSaveGame : kNothing;
                 default:
                     if ((sQuitChoices || sNetwork) && !item.mArg)
                     {
@@ -2079,13 +2108,27 @@ void Draw(f32 scale, f32 left, f32 top, bool panel)
         const wchar_t* pQuestion = Translate(L"PROGRESS SINCE YOUR LAST SAVE WILL BE LOST");
         DrawHelp(pQuestion, layout.mX, ListTop(), layout.mX, layout.mPanelRight - 10, false);
     }
+    if (sPage == kSaveGamePage)
+    {
+        // What it replaces, or why it is greyed.
+        wchar_t question[PortSettings::kMaxText + 1];
+        const wchar_t* pQuestion = Translate(sSaveBlocked ? sSaveBlocked : L"YOUR PROGRESS WILL BE SAVED");
+        if (!sSaveBlocked && sReplacedCity >= 0 && sReplacedCity < PortSaves::kNumCities)
+        {
+            PortSettings::Format(question, GTA2_COUNTOF(question), Translate(L"YOUR %ls AUTOSAVE WILL BE REPLACED"),
+                                 Translate(kCities[sReplacedCity]));
+            pQuestion = question;
+        }
+        DrawHelp(pQuestion, layout.mX, ListTop(), layout.mX, layout.mPanelRight - 10, false);
+    }
     wchar_t texts[kMaxTexts][kTextLength];
     for (s32 i = 0; i < layout.mCount; i++)
     {
         const Item& item = layout.mItems[i];
         const f32 y = layout.mY[i];
         const bool selected = i == sSelected[sPage];
-        const bool dim = !IsEnabled(item);
+        // SAVE GAME greyed still opens its page, which says why.
+        const bool dim = !IsEnabled(item) || (item.mKind == kGoTo && item.mArg == kSaveGamePage && sSaveBlocked);
         ItemValues(item, texts);
         if (item.mTitle)
         {
