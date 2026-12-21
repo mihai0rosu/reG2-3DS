@@ -1086,9 +1086,10 @@ const f32 kListTop = 160;
 const f32 kNoLogoListTop = 70;
 const f32 kGameListTop = 110;
 const f32 kGamePanelTop = 80;
-// The GTA2 logo in the frontend background's picture (LevelComplete.tga), on black.
-const f32 kGta2LogoLeft = 147;
-const f32 kGta2LogoTop = 53;
+// The GTA2 logo in the frontend background's picture (LevelComplete.tga), on black: its edges at even pixels, as the 3DS
+// draws the frontend at half size, where an odd one leaves a line of the logo.
+const f32 kGta2LogoLeft = 146;
+const f32 kGta2LogoTop = 52;
 const f32 kGta2LogoRight = 494;
 const f32 kGta2LogoBottom = 144;
 // The statistics' rows, from one's top to the next.
