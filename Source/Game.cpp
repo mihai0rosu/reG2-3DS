@@ -90,6 +90,8 @@ void port_PreloadTexture(STexture* pTexture);
 #endif
 // Port: TWIN STICK split frames freed with the game's palettes (FreeSplits).
 #include "../port/src/twin_stick.hpp"
+// Port: the effects' state dropped with the game (EndGame).
+#include "../port/src/game_effects.hpp"
 #endif
 
 // A service only the server runs draws its own random numbers in a network game (port/src/rand/owner.hpp)
@@ -860,6 +862,17 @@ bool Game::IsSpriteInBoundsOrFollowedByAnyPlayer(Sprite* pSprite, Fix16 margin) 
 MATCH_FUNC(0x4B9890)
 bool Game::IsSpriteInAnyPlayerView(Sprite* pSprite, s32 wide_view) const
 {
+#if defined(GTA2_PORT)
+    // Port: tells Camera::IsSpriteInView the test is a script's (the wider rule), one exit to clear it again
+    gPortScriptView = true;
+    bool inView = false;
+    for (u8 i = 0; i < mNumPlayers && !inView; i++)
+    {
+        inView = IsSpriteInPlayerView(pSprite, i, wide_view);
+    }
+    gPortScriptView = false;
+    return inView;
+#else
     for (u8 i = 0; i < mNumPlayers; i++)
     {
         if (IsSpriteInPlayerView(pSprite, i, wide_view))
@@ -868,6 +881,7 @@ bool Game::IsSpriteInAnyPlayerView(Sprite* pSprite, s32 wide_view) const
         }
     }
     return false;
+#endif
 }
 
 MATCH_FUNC(0x4B98E0)
@@ -1429,6 +1443,8 @@ Game::~Game()
     // the next game's first logic step, before Game::Draw sets it again.
     gViewCamera = NULL;
     PortTwinStick::FreeSplits();
+    // The port's effects hold the game's sprites and cars, freed below.
+    PortEffects::EndGame();
 #endif
 
     GTA2_DELETE_AND_NULL(gpRng);

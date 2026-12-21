@@ -626,9 +626,10 @@ in the uploads of its 183 by 19 texture, 4 a second. With the console's 3.5 to 6
 AIM CAMERA is there on the New 3DS only, told apart at run time (`APT_CheckNew3DS`), with its C-stick, and so is
 FRAME LIMIT: 30 ORIGINAL or 60, as the frame loop paces on the refresh (see New 3DS (Azahar)); an Old 3DS
 keeps 30 whatever the registry's `port_max_fps`.
-On the first start (no `gta2_registry.ini`), LANGUAGE is the console's (`ChooseLanguage` in
-`port/compat/src/registry.cpp`: SDL's 3DS locale reads `CFGU_GetSystemLanguage`) if its `data/?.gxt` is there
-(English, French, German, Italian or Spanish), else English. Azahar, system language Spanish: `language = sz:s`.
+The game is in English only, whatever the console's language or a language stored in `gta2_registry.ini` (`ChooseLanguage`
+in `port/compat/src/registry.cpp`), and there is no LANGUAGE setting; only game data without `data/e.gxt` starts in the
+first language it has. The PC version's built-in translations are left out (`port/src/languages.cpp`): with them the
+image takes 8.6 MB of memory instead of 7.1, and with the fixed heaps (56 MB) that is more than an Old 3DS's 64 MB.
 
 ## HOME, sleep and exit
 

@@ -392,4 +392,9 @@ void Submit(s32 min_x, s32 min_y, s32 max_x, s32 max_y)
         }
     }
 }
+
+void Reset()
+{
+    memset(sLampCentres, 0, sizeof(sLampCentres));
+}
 } // namespace PortLights

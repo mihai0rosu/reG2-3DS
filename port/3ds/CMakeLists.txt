@@ -29,6 +29,8 @@ file(GLOB port_src CONFIGURE_DEPENDS ${PORT}/src/*.cpp ${PORT}/src/rand/*.cpp ${
 list(FILTER port_src EXCLUDE REGEX "/renderer/(gl_[a-z_]+|sdl_gl_context|haze)\\.cpp$")
 # PC only: Android's touch controls, the Windows crash report.
 list(FILTER port_src EXCLUDE REGEX "/(touch_controls|crash_win32)\\.cpp$")
+# glyph_paint.cpp embeds it (#embed), as in port/CMakeLists.txt.
+set_source_files_properties(${PORT}/src/glyph_paint.cpp PROPERTIES OBJECT_DEPENDS ${PORT}/resources/glyphs/big_font.txt)
 file(GLOB ctr_src CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/*.cpp)
 
 set(CMAKE_CXX_STANDARD 20)

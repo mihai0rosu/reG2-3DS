@@ -377,7 +377,17 @@ struct Owner
 };
 std::vector<Owner> sOwners;
 
-void ApplyAttached()
+// Each object's turn on its owner (AttachedSprite::mOffsetRot) before the step: a turret turning is drawn turning
+struct OffsetRot
+{
+    u32 mStep;
+    s16 mId;
+    s16 mRot;
+};
+OffsetRot sOffsetRots[kNumSprites];
+u32 sSteps; // Snapshots taken
+
+void ApplyAttached(f32 alpha)
 {
     for (size_t i = 0; i < sOwners.size(); i++)
     {
@@ -419,7 +429,13 @@ void ApplyAttached()
             pSprite->mXy.x = x;
             pSprite->mXy.y = y;
             pSprite->mZpos = pOwner->mZpos;
-            pSprite->mRotation = pOwner->mRotation + a->mOffsetRot;
+            const OffsetRot& from = sOffsetRots[slot];
+            s32 turn = from.mStep == sSteps && from.mId == real.mId ? TurnBetween(from.mRot, a->mOffsetRot.rValue) : 0;
+            if (Abs(turn) > kMaxStepTurn)
+            {
+                turn = 0;
+            }
+            pSprite->mRotation.rValue = static_cast<s16>(pOwner->mRotation.rValue + a->mOffsetRot.rValue - turn + Lerp(0, turn, alpha));
             pSprite->mRotation.Normalize();
             pSprite->InvalidateZColAndBBoxes();
             // On a car, the higher of its layer and the car's, as the step gives it (PropagateMaxZLayer)
@@ -526,6 +542,19 @@ void Snapshot()
     {
         return;
     }
+    // Only a car's objects turn on it (a turret)
+    sSteps++;
+    for (Car* pCar = gCar_BC_Pool ? gCar_BC_Pool->mPool.mpPrev : NULL; pCar; pCar = pCar->mpNext)
+    {
+        for (const AttachedSprite* a = pCar->mCarSprite ? pCar->mAttachments.mP18 : NULL; a; a = a->mpNext)
+        {
+            if (a->mpSprite)
+            {
+                const OffsetRot rot = {sSteps, a->mpSprite->mInstanceId, a->mOffsetRot.rValue};
+                sOffsetRots[SlotOf(a->mpSprite)] = rot;
+            }
+        }
+    }
     spCamera = ViewCamera();
     sCameraPos = spCamera->mCurPos;
 
@@ -604,7 +633,7 @@ void Apply(f32 alpha)
     {
         ApplySprite(gSpritePool->mPool.mPool[sKept[k]], sPoses[sKept[k]], alpha);
     }
-    ApplyAttached();
+    ApplyAttached(alpha);
     Measure(alpha);
 
     Camera* pCamera = spCamera;

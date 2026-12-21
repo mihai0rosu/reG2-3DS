@@ -114,6 +114,8 @@ f32 gLightScale = 1.0f;
 f32 gAoStrength;
 // The game's tile and sprite vertices (port_SetGameVerts): pVerts[4..7] are world positions, LIGHTING or not.
 const void* gpGameVerts[2];
+// The HUD's quad (port_SetGameVerts): FLAG_LIGHTING on it, but nothing after its corners.
+const void* gpScreenVerts;
 // The last blocks port_SetOcclusion gave, sent again to a new renderer (gbh_InitDLL) at its first scene.
 const u8* gpAoCells;
 s32 gAoSize[3];
@@ -175,6 +177,7 @@ u32 gShaderLightsEnd;
 // The lights past the shader's light nothing; GTA2_3DS_FAR_LIGHTS=1 lights what they reach on the CPU.
 bool gFarLights;
 std::vector<u32> gConvertBuffer;
+// Textures converted at the next scene (port_PreloadTexture).
 std::vector<STexture*> gPreload;
 
 // The original keeps textures in square cache slots of 8..256 texels (0xe107e0), with the last column
@@ -376,6 +379,12 @@ void SyncOptions()
     gLightsDirty = true;
 }
 
+// The lights that are on: those UploadLights gives the renderer.
+bool Uploaded(const LightInternal& l)
+{
+    return (l.mFlags & 0x30000) == 0x10000;
+}
+
 // How much of the walked area a light reaches: the CPU lights every primitive that a light past the shader's reaches.
 f32 AreaReached(const LightInternal& l)
 {
@@ -437,7 +446,7 @@ void UploadLights()
     for (u32 j = 0; j < gNumLights; j++)
     {
         const LightInternal& l = gLights[j];
-        if ((l.mFlags & 0x30000) != 0x10000)
+        if (!Uploaded(l))
         {
             continue;
         }
@@ -562,6 +571,11 @@ s32 GridCell(f32 v, f32 v0)
     return !(c >= 0.0f) ? 0 : (c >= kGridCells - 1 ? kGridCells - 1 : (s32)c);
 }
 
+#if !defined(__3DS__)
+// Each light's index among those UploadLights gives the renderer, for the OpenGL renderer's lists (RVertex::lights).
+u8 gUploadedIndex[256];
+#endif
+
 void BuildLightGrid()
 {
     gGridDirty = false;
@@ -584,13 +598,19 @@ void BuildLightGrid()
     {
         memset(gGrid.mMask[c], 0, gGrid.mWords * sizeof(u32));
     }
+#if !defined(__3DS__)
+    u32 uploaded = 0;
+#endif
     for (u32 j = 0; j < gNumLights; j++)
     {
         const LightInternal& l = gLights[j];
-        if ((l.mFlags & 0x30000) != 0x10000)
+        if (!Uploaded(l))
         {
             continue;
         }
+#if !defined(__3DS__)
+        gUploadedIndex[j] = (u8)uploaded++;
+#endif
         const f32 r = GridReach(l);
         const s32 cx0 = GridCell(l.mX - r, gGrid.mX0), cx1 = GridCell(l.mX + r, gGrid.mX0);
         const s32 cy0 = GridCell(l.mY - r, gGrid.mY0), cy1 = GridCell(l.mY + r, gGrid.mY0);
@@ -607,7 +627,6 @@ void BuildLightGrid()
 // The lights from the first on that can reach a primitive, in their order: those LightVertex skips at every
 // corner are left out.
 u16 gNearLights[256];
-
 u32 NearLights(const Vert* pWorld, s32 count, u32 first = 0)
 {
     if (first >= gNumLights)
@@ -684,7 +703,7 @@ u32 LightVertex(const Vert& vert, u8 shade, u32 colour, u32 numNear, f32* pAoSha
     for (u32 k = 0; k < numNear; k++)
     {
         const LightInternal& light = gLights[gNearLights[k]];
-        if ((light.mFlags & 0x30000) != 0x10000)
+        if (!Uploaded(light))
         {
             continue;
         }
@@ -951,7 +970,7 @@ void RenderVerts(u32 flags, STexture* pTexture, Vert* pVerts, s32 count, u32 bas
     const bool perPixel = (lit || shadowLit) && gRenderer->Options().mPerPixelLighting;
     // Ambient occlusion needs world positions: those of FLAG_LIGHTING draws, and the game's tiles and sprites at NOON.
     const bool occluded = gAoStrength > 0.0f && ((flags & FLAG_LIGHTING) || pVerts == gpGameVerts[0] || pVerts == gpGameVerts[1]) &&
-                          !softShadow && !(flags & FLAG_INTERNAL_BLIT);
+                          !softShadow && !(flags & FLAG_INTERNAL_BLIT) && pVerts != gpScreenVerts;
     if (occluded)
     {
         gAoShares[0] = gAoShares[1] = gAoShares[2] = gAoShares[3] = 1.0f;
@@ -993,6 +1012,23 @@ void RenderVerts(u32 flags, STexture* pTexture, Vert* pVerts, s32 count, u32 bas
         LogPrim(pVerts, count, state, pTexture, (flags & FLAG_INTERNAL_BLIT) != 0);
     }
 
+#if !defined(__3DS__)
+    // The OpenGL renderer's list of the primitive's lights (RVertex::lights): indices + 1 in bytes, or ~0u for its light
+    // grid.
+    u32 lightList[2] = {0, 0};
+    const u32 numNear = perPixel ? NearLights(pVerts + 4, count) : 0;
+    for (u32 k = 0; k < numNear; k++)
+    {
+        const u32 index = gUploadedIndex[gNearLights[k]];
+        if (k >= 8 || index >= 255)
+        {
+            lightList[0] = ~0u;
+            lightList[1] = 0;
+            break;
+        }
+        lightList[k >> 2] |= (index + 1) << (8 * (k & 3));
+    }
+#endif
     // Static: -ftrivial-auto-var-init would clear a local array on every call.
     static RVertex sFan[4];
     const bool vertexLights = perPixel || shaderLit;
@@ -1028,6 +1064,10 @@ void RenderVerts(u32 flags, STexture* pTexture, Vert* pVerts, s32 count, u32 bas
             r.wx = r.wy = r.wz = 0.0f;
         }
         r.ao = occluded ? gAoShares[i] : 0.0f;
+#if !defined(__3DS__)
+        r.lights[0] = lightList[0];
+        r.lights[1] = lightList[1];
+#endif
     }
     if (gTraceScene && gSceneCount == gTraceScene)
     {
@@ -1064,6 +1104,9 @@ void DrawColouredQuad(f32 l, f32 t, f32 r, f32 b, u32 argb)
         v[i].shade = 0.0f;
         v[i].lit = 0.0f;
         v[i].ao = 0.0f;
+#if !defined(__3DS__)
+        v[i].lights[0] = v[i].lights[1] = 0;
+#endif
     }
     gRenderer->DrawTriangles(v, 6, 0, 0);
 }
@@ -1459,11 +1502,13 @@ void port_SetOcclusion(const u8* pCells, s32 width, s32 height, s32 depth, f32 s
     }
 }
 
-// The game's tile and sprite vertex arrays, for ambient occlusion without LIGHTING's flag.
-void port_SetGameVerts(const void* pTileVerts, const void* pSpriteVerts)
+// The game's tile and sprite vertex arrays, for ambient occlusion without LIGHTING's flag, and its HUD quad, without
+// world positions.
+void port_SetGameVerts(const void* pTileVerts, const void* pSpriteVerts, const void* pScreenVerts)
 {
     gpGameVerts[0] = pTileVerts;
     gpGameVerts[1] = pSpriteVerts;
+    gpScreenVerts = pScreenVerts;
 }
 
 // The level's ambient light in colour, and the scale of the lights added after it.

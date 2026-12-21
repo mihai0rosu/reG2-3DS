@@ -57,6 +57,7 @@ The game itself plays like the original. The changes are about the screens and t
 - while the game is paused the bottom screen shows the city map: drag it with the stylus, tap to set a
   waypoint, zoom with its buttons
 - the 3D slider works
+- the game is in English only
 
 Off unless you turn them on: SHOW FPS, and FRAME LIMIT 60 (New 3DS only).
 

@@ -123,7 +123,7 @@ const u32 kVramHole = 0x80;
 // screen's commands twice and the left eye's transfer too.
 const u16 kQueueReserve = 8;
 const u16 kStereoQueueEntries = 3;
-const u32 kBatchStateMask = RS_ALPHA_TEST | RS_BLEND_ALPHA | RS_BLEND_ADD | RS_FILTER_LINEAR | RS_NO_TEXTURE;
+const u32 kBatchStateMask = RS_BLEND_ALPHA | RS_BLEND_ADD | RS_FILTER_LINEAR | RS_NO_TEXTURE;
 // Evictable 64x64 textures with mip levels (tiles, 64 texel sprite slots) share atlas pages by format: one batch for a
 // run of them. Each level's border repeats its edges (a texel at 8x8), so filtering sees a clamped texture of its own.
 const s32 kAtlasSize = 512;
@@ -2034,7 +2034,7 @@ void C3DRenderer::Impl::ApplyState(u32 state, const ScreenRect& scissor)
         {
             C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
         }
-        C3D_AlphaTest((state & RS_ALPHA_TEST) != 0, GPU_GEQUAL, 128);
+        C3D_AlphaTest(false, GPU_GEQUAL, 128);
         C3D_TexEnv* pEnv = C3D_GetTexEnv(0);
         C3D_TexEnvInit(pEnv);
         if (state & RS_NO_TEXTURE)
