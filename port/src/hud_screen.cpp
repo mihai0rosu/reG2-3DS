@@ -17,6 +17,13 @@ namespace
 // The brief's text starts at this x of the layout (Hud_Brief::DrawBrief), right of the face.
 const s32 kBriefTextX = 64;
 const s32 kBriefRightMargin = 4;
+// The height of the brief's slot on the HUD screen (kBriefRules in port/3ds/c3d_renderer.cpp).
+const s32 kBriefSlotHeight = 106;
+// A scrolling brief's least ticks per letter: the FAST text speed's.
+const s32 kScrollingBriefTicksPerChar = 2;
+
+s32 sBriefTicks;
+s32 sBriefTicksLeft;
 
 bool sLayoutPixels;
 bool sDrawn = true;
@@ -102,5 +109,35 @@ bool Pointer(f32* pX, f32* pY)
     (void)pY;
     return false;
 #endif
+}
+
+s32 StartBrief(s32 ticks, s32 numChars, s32 height)
+{
+#if defined(GTA2_PORT_SDL)
+    if (port_HudScreenWidth() > 0 && height > kBriefSlotHeight && ticks < numChars * kScrollingBriefTicksPerChar)
+    {
+        ticks = numChars * kScrollingBriefTicksPerChar;
+    }
+#endif
+    // The game keeps it in 16 bits.
+    ticks = ticks < 0xFFFF ? ticks : 0xFFFF;
+    sBriefTicks = ticks;
+    sBriefTicksLeft = ticks;
+    return ticks;
+}
+
+void BriefTick(s32 ticksLeft)
+{
+    sBriefTicksLeft = ticksLeft;
+}
+
+f32 BriefProgress()
+{
+    if (sBriefTicks <= 0)
+    {
+        return 1.0f;
+    }
+    const f32 p = 1.0f - (f32)sBriefTicksLeft / (f32)sBriefTicks;
+    return p < 0.0f ? 0.0f : (p > 1.0f ? 1.0f : p);
 }
 } // namespace PortHudScreen

@@ -578,9 +578,9 @@ const HudRule* PickRule(const HudGroupRules& group, const RVertex* pVerts, s32 c
     return &group.rules[group.count - 1];
 }
 
-// A scrolling part is shown from its top, scrolled to its end and held at both ends, over and over.
-const f32 kScrollHoldMs = 2000.0f;
-const f32 kScrollPxPerMs = 0.012f;
+// The scrolling part (the brief) follows its time on screen (PortHudScreen::BriefProgress): it is read top to bottom
+// in the first kScrollReadShare of that time, the line being read kept at the slot's middle, then held at its end.
+const f32 kScrollReadShare = 0.9f;
 
 s32 Round(f32 v)
 {
@@ -666,10 +666,8 @@ struct C3DRenderer::Impl : HudTheme::Sink
     size_t mKeepingBatch;
     // The scrolling part's top this frame (bottom screen pixels) and its slot's; how much of it was hidden above
     // the slot when its scroll began, and when.
-    s32 mScrollTop, mScrollSlotTop;
+    s32 mScrollTop, mScrollSlotTop, mScrollSlotHeight;
     bool mScrollSeen;
-    s32 mScrollOverflow;
-    u64 mScrollStartMs;
     // The signature of the bottom screen's last drawn frame, and that frame (0 before the first).
     u32 mBottomSig;
     u32 mBottomFrame;
@@ -1654,6 +1652,7 @@ void C3DRenderer::Impl::Append(const RVertex* pVerts, s32 count, RTexture* pTex,
             mScrollSeen = true;
         }
         mScrollSlotTop = pRule->slot.y0;
+        mScrollSlotHeight = pRule->slot.y1 - pRule->slot.y0;
     }
     mVertCount += n;
 }
@@ -1727,18 +1726,10 @@ f32 C3DRenderer::Impl::ScrollOffset()
     mScrollSeen = false;
     if (overflow <= 0)
     {
-        mScrollOverflow = 0;
         return 0.0f;
     }
-    const u64 now = osGetTime();
-    if (overflow != mScrollOverflow)
-    {
-        mScrollOverflow = overflow;
-        mScrollStartMs = now;
-    }
-    const f32 scrollMs = overflow / kScrollPxPerMs;
-    const f32 t = fmodf((f32)(now - mScrollStartMs), kScrollHoldMs * 2.0f + scrollMs) - kScrollHoldMs;
-    const f32 scrolled = t < 0.0f ? 0.0f : (t > scrollMs ? scrollMs : t) * kScrollPxPerMs;
+    const f32 read = PortHudScreen::BriefProgress() / kScrollReadShare * (f32)(overflow + mScrollSlotHeight);
+    const f32 scrolled = std::min(std::max(read - mScrollSlotHeight * 0.5f, 0.0f), (f32)overflow);
     return (f32)Round(overflow - scrolled);
 }
 
@@ -1926,6 +1917,7 @@ bool C3DRenderer::Impl::DrawKept()
             mScrollTop = mScrollSeen && mScrollTop < y ? mScrollTop : y;
             mScrollSeen = true;
             mScrollSlotTop = b.scissor.y0;
+            mScrollSlotHeight = b.scissor.y1 - b.scissor.y0;
         }
     }
     mVertCount += count;

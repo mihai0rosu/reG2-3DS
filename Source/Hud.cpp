@@ -2373,6 +2373,12 @@ void Hud_Brief::StartCurrentBrief()
 {
     mNumChars = Hud_Brief::FormatCurrentBrief();
     mTickTimer = mNumChars * gHud_2B00->mTextSpeed;
+#if defined(GTA2_PORT)
+    // Port: on a HUD screen a long brief scrolls through its slot, paced by its time (port/src/hud_screen.cpp).
+    mTickTimer = PortHudScreen::StartBrief(mTickTimer,
+                                           mNumChars,
+                                           mNumLines * GetLineSpacingFromFontType_5D7700_inlined(gBriefFont));
+#endif
     mFaceVariant = 0;
     mFaceAnimCharIdx = 0;
     mCurrBriefs->mWasDisplayed = 0;
@@ -2503,6 +2509,9 @@ void Hud_Brief::UpdateBrief()
     if (mCurrBriefs)
     {
         mTickTimer--;
+#if defined(GTA2_PORT)
+        PortHudScreen::BriefTick(mTickTimer);
+#endif
 
         if (!(mTickTimer % 3))
         {

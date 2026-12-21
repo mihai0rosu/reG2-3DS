@@ -37,4 +37,12 @@ s32 BriefLineWidth(s32 width);
 bool Place(Group group, f32* pRect);
 // The HUD screen's pointer (a stylus) in its pixels while it is down.
 bool Pointer(f32* pX, f32* pY);
+// A brief starts, with the game's time for it in ticks, its letters and its text's height in layout pixels: its time
+// on screen, at least that of the FAST text speed when it is taller than the HUD screen's slot, so that it can be read
+// as it scrolls.
+s32 StartBrief(s32 ticks, s32 numChars, s32 height);
+// The brief's ticks left, each tick.
+void BriefTick(s32 ticksLeft);
+// How far through its time the brief shown is, from 0 to 1; the HUD screen paces its scroll by it.
+f32 BriefProgress();
 } // namespace PortHudScreen
