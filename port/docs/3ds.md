@@ -639,8 +639,12 @@ suspend and sleep hooks of citro3d (GPU state) and ndsp (the DSP) do the rest. T
 (`platform_3ds.cpp`, run there on the main thread) calls `port_Suspend` (`compat/src/kernel.cpp`): the
 game's clocks (`timeGetTime`, the frame loop's) leave out the time away and SDL's audio device pauses, so
 the game and its sound go on where they stopped, without catch-up steps. Nothing is pumped during a city
-load, so HOME waits for its end. Closing from the HOME Menu makes `aptMainLoop` return false, SDL sends a
-quit event and the game shuts down as on a window close (`GTA2_EXIT_AT` tests the same path). The 3D
+load, so HOME waits for its end. Closing from the HOME Menu makes `aptMainLoop` return false without giving the GPU
+right back: a frame handed to the GPU then never ends, so the usual shutdown would wait for ever. `port_CloseIfAsked`
+(`platform_3ds.cpp`, after SDL's events) instead writes the autosave (between two logic steps only, under SAVE AND
+QUIT's conditions, read back before it replaces the last one, which becomes the backup), the settings and the log, and
+ends the process. Switching the console off in game saves too, then shuts down as on a window close (`GTA2_EXIT_AT`
+tests that path). The 3D
 slider does nothing: `gfxInit` leaves the top screen in 2D mode. `osSetSpeedupEnable` turns on the New
 3DS's 804 MHz and L2 cache.
 

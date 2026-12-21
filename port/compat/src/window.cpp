@@ -45,6 +45,7 @@ bool sFullscreen; // as asked: SDL reports the change later, after a resize even
 int sCursorCount;
 bool sSkipPump;
 bool sPumpSkipped;
+bool sBetweenSteps; // the pump is port_PumpForStep's
 
 Window* W(HWND h)
 {
@@ -132,6 +133,9 @@ void Pump()
         port_OnInputEvent(e);
         Translate(e);
     }
+#if defined(__3DS__)
+    port_CloseIfAsked(sBetweenSteps);
+#endif
     PORT_PROF(kPumpPad);
     port_UpdatePad();
 }
@@ -150,7 +154,9 @@ void port_PumpForStep()
 {
     if (sPumpSkipped)
     {
+        sBetweenSteps = true;
         Pump();
+        sBetweenSteps = false;
     }
 }
 

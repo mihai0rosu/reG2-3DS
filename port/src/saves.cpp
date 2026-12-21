@@ -226,6 +226,8 @@ Checkpoint sWritingCheckpoint;
 Spot sWritingSpot;
 // An autosave puts the player at sWritingSpot instead of where he is.
 bool sAutosaveAtSpot;
+// An autosave as the system closes the game: read back before the one there is touched, given up if anything fails.
+bool sWritingChecked;
 s32 sFailures;
 bool sWritten;
 
@@ -255,10 +257,40 @@ void BackupName(const char_type* pFileName, char_type* pOut, size_t size)
     snprintf(pOut, size, "%s.bak", pFileName);
 }
 
+// The new save, read back whole, takes the old one's place. The old one becomes the backup first, or if it is damaged
+// the backup stays as it is: at every moment one complete save is under a name that List reads.
+bool CommitChecked(const char_type* pTempName, const char_type* pFileName, const char_type* pBackupName)
+{
+    if (!IsValid(pTempName))
+    {
+        return false;
+    }
+    const bool oldValid = IsValid(pFileName);
+    if (oldValid && !Move(pFileName, pBackupName))
+    {
+        Reject(pFileName, "no backup of the one before, which is kept");
+        return false;
+    }
+    if (Move(pTempName, pFileName))
+    {
+        return true;
+    }
+    Reject(pFileName, "the new save could not replace it");
+    if (oldValid)
+    {
+        Move(pBackupName, pFileName);
+    }
+    return false;
+}
+
 bool Commit(const char_type* pTempName, const char_type* pFileName)
 {
     char_type backup[260];
     BackupName(pFileName, backup, sizeof(backup));
+    if (sWritingChecked)
+    {
+        return CommitChecked(pTempName, pFileName, backup);
+    }
     const bool backedUp = sWriting == kWritingAutosave && Move(pFileName, backup);
     const bool ok = Move(pTempName, pFileName);
     if (!ok)
@@ -450,6 +482,34 @@ void CheckpointName(u8 slot, char_type* pOut, size_t size)
 // A church save's copy for its city, and no retry checkpoint.
 void AfterSave(const char_type* pFileName);
 
+namespace
+{
+// The file holds these parts, byte for byte, and nothing else.
+bool Holds(const char_type* pFileName, const Part* pParts, s32 count)
+{
+    FILE* pFile = fopen(pFileName, "rb");
+    bool same = pFile != NULL;
+    u8 buffer[4096];
+    for (s32 i = 0; i < count && same; i++)
+    {
+        const u8* pData = static_cast<const u8*>(pParts[i].mData);
+        for (u32 at = 0; at < pParts[i].mSize && same;)
+        {
+            const u32 left = pParts[i].mSize - at;
+            const u32 n = left < sizeof(buffer) ? left : static_cast<u32>(sizeof(buffer));
+            same = fread(buffer, n, 1, pFile) == 1 && !memcmp(buffer, pData + at, n);
+            at += n;
+        }
+    }
+    same = same && fread(buffer, 1, 1, pFile) == 0;
+    if (pFile)
+    {
+        fclose(pFile);
+    }
+    return same;
+}
+} // namespace
+
 bool Write(const char_type* pFileName, const Part* pParts, s32 count)
 {
     char_type temp[260];
@@ -469,6 +529,13 @@ bool Write(const char_type* pFileName, const Part* pParts, s32 count)
         fwrite(PortExplored::Bits(), PortExplored::kBytes, 1, pFile) == 1 &&
         fwrite(&minute, sizeof(minute), 1, pFile) == 1;
     ok = pFile && fclose(pFile) == 0 && ok;
+    if (ok && sWritingChecked)
+    {
+        std::vector<Part> parts(pParts, pParts + count);
+        const Part ends[] = {{&extra, sizeof(extra)}, {PortExplored::Bits(), PortExplored::kBytes}, {&minute, sizeof(minute)}};
+        parts.insert(parts.end(), ends, ends + GTA2_COUNTOF_S(ends));
+        ok = Holds(temp, parts.data(), static_cast<s32>(parts.size()));
+    }
     sWritten = ok && Commit(temp, pFileName);
     if (!sWritten)
     {
@@ -679,7 +746,7 @@ void GetSpot(Spot* pSpot)
     }
 }
 
-bool Autosave(const Spot* pSpot)
+bool Autosave(const Spot* pSpot, bool checked)
 {
     char_type name[260];
     FileName(gGameSession.GetPlySlotIdx(), "auto", gGameSession.GetMainStageIdx(), name, sizeof(name));
@@ -690,7 +757,9 @@ bool Autosave(const Spot* pSpot)
         sWritingSpot = *pSpot;
     }
     sWritten = false;
+    sWritingChecked = checked;
     gScriptManager->SaveGame(name);
+    sWritingChecked = false;
     sWriting = kWritingChurchSave;
     sAutosaveAtSpot = false;
     return sWritten;

@@ -38,6 +38,9 @@ const SDL_DisplayMode* port_FullscreenMode();
 // In game, the event pump: left out of the PeekMessageA after each frame loop action, done before a step's inputs.
 void port_SkipNextPump();
 void port_PumpForStep();
+// 3DS (platform_3ds.cpp): after SDL's events, the end if the system closes the game. betweenSteps: in game, the last
+// logic step whole and the next not begun.
+void port_CloseIfAsked(bool betweenSteps);
 // GTA2_SPEED (the game's clock that many times faster) and GTA2_HEADLESS (no window content, sound or gamepads).
 double port_ClockSpeed();
 bool port_Headless();

@@ -90,8 +90,9 @@ struct Spot
 };
 void GetSpot(Spot* pSpot);
 
-// The autosave of the current city, written now with the player where he is or at pSpot; false if it failed.
-bool Autosave(const Spot* pSpot = NULL);
+// The autosave of the current city, written now with the player where he is or at pSpot; false if it failed. checked:
+// read back and compared before the one there is touched (slower: as the system closes the game).
+bool Autosave(const Spot* pSpot = NULL, bool checked = false);
 
 // The retry checkpoint, written now with the player put back at that spot, or deleted.
 void CheckpointName(u8 slot, char_type* pOut, size_t size);

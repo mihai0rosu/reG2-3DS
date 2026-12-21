@@ -1,5 +1,6 @@
 // 3DS start-up: the game folder on the SD card, the log and the environment, in place of port/setup.
 #include "../setup/setup.hpp"
+#include "../src/autosave.hpp"
 #include "../src/platform.hpp"
 #include <3ds.h>
 #include <SDL3/SDL_log.h>
@@ -255,6 +256,40 @@ void port_3dsAptHook(APT_HookType hook, void*)
         port_Suspend(false);
         port_ResyncRefresh();
     }
+}
+
+void port_FlushRegistry();
+
+// Closed from the HOME Menu, the game wakes without the right to the GPU: a frame handed to it then never ends, and the
+// usual shutdown waits for it (in the menus, whose frame begins right after the last one's end). So: the autosave, the
+// settings and the log, then the end of the process, which frees the rest; the DSP was unloaded for the HOME Menu.
+// With the GPU right (the console switched off in game) the quit event's usual shutdown follows.
+void port_CloseIfAsked(bool betweenSteps)
+{
+    static bool sAsked;
+    if (sAsked || !aptShouldClose())
+    {
+        return;
+    }
+    sAsked = true;
+    const u64 start = svcGetSystemTick();
+    if (betweenSteps)
+    {
+        PortAutosave::SaveOnClose();
+    }
+    port_FlushRegistry();
+    const bool gpu = gspHasGpuRight();
+    SDL_Log("Closed by the system (%s, %s): settings and save done in %.0f ms", betweenSteps ? "in game" : "in the menus",
+            gpu ? "usual shutdown" : "from the HOME Menu", (svcGetSystemTick() - start) * 1000.0 / SYSCLOCK_ARM11);
+    if (gpu)
+    {
+        return;
+    }
+    fsync(fileno(stderr));
+    // aptExit's closing sequence, without its thread's join. APT_CloseApplication normally does not return.
+    APT_PrepareToCloseApplication(true);
+    APT_CloseApplication(NULL, 0, 0);
+    svcExitProcess();
 }
 
 // Before main.cpp's EnterGameFolderAtStart (101) and the game's constructors.

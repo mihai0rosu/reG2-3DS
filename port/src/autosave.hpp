@@ -12,6 +12,9 @@ void AfterStep();
 const wchar_t* QuitSaveBlocked();
 // SAVE AND QUIT chosen: false if the save failed.
 bool SaveToQuit();
+// The system closes the game (the 3DS's HOME Menu), between two logic steps: SAVE AND QUIT's save, checked before it
+// replaces the last one, if the player can be saved now; nothing otherwise.
+void SaveOnClose();
 // FINISH_LEVEL, the player in the area's exit arrow: saved a few steps back, so that loading does not end the area.
 void AreaFinished();
 // With the HUD.

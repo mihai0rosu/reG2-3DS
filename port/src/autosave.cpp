@@ -45,6 +45,8 @@ bool sLastFrenzy;
 const char* sPendingWhy;
 s32 sFailures;
 s32 sFailedShown;
+// A logic step of this level has run: before that, the level is not whole.
+bool sStepped;
 
 // As at a church: off a job and out of a kill frenzy, and neither dead, arrested nor burning.
 bool SafeState()
@@ -142,14 +144,14 @@ void DrawSpinner(s32 left, s32 top)
     }
 }
 
-bool Save(const char* pWhy, const PortSaves::Spot* pSpot = NULL)
+bool Save(const char* pWhy, const PortSaves::Spot* pSpot = NULL, bool checked = false)
 {
 #if defined(GTA2_PORT_SDL)
     SDL_Log("Autosave: %s%s", pWhy, pSpot ? ", at the last steady spot" : "");
 #else
     (void)pWhy;
 #endif
-    return PortSaves::Autosave(pSpot);
+    return PortSaves::Autosave(pSpot, checked);
 }
 
 void LogNone(const char* pWhy, const char* pReason)
@@ -166,6 +168,7 @@ void LogNone(const char* pWhy, const char* pReason)
 void Start()
 {
     sPending = false;
+    sStepped = false;
     sShown = 0;
     sLastMission = -1;
     sLastFrenzy = false;
@@ -175,6 +178,7 @@ void Start()
 
 void AfterStep()
 {
+    sStepped = true;
     if (sShown > 0)
     {
         sShown--;
@@ -241,6 +245,25 @@ bool SaveToQuit()
     PortSaves::Spot spot;
     PortRetry::LastSteadySpot(&spot);
     return Save("save and quit", &spot);
+}
+
+void SaveOnClose()
+{
+    if (!gGame_0x40 || !sStepped || PortSaves::Replaying())
+    {
+        return;
+    }
+    if (QuitSaveBlocked())
+    {
+        LogNone("closed by the system", "AUTOSAVE off, a job or frenzy, or no safe spot");
+        return;
+    }
+    PortSaves::Spot spot;
+    const bool here = SafeSpot(true);
+    if (here || PortRetry::LastSteadySpot(&spot))
+    {
+        Save("closed by the system", here ? NULL : &spot, true);
+    }
 }
 
 void AreaFinished()
