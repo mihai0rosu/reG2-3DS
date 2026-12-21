@@ -198,6 +198,18 @@ bool Move(const char_type* pFrom, const char_type* pTo)
         fsync(fd);
         close(fd);
     }
+#if defined(__3DS__)
+    // libctru's rename replaces an existing file only for RD_ALREADY_EXISTS, but the SD card answers with the FS's own
+    // "already exists" (180, 190): the target is deleted and the rename tried again.
+    if (rename(from, to) == 0)
+    {
+        return true;
+    }
+    if (access(from, F_OK) != 0 || access(to, F_OK) != 0 || unlink(to) != 0)
+    {
+        return false;
+    }
+#endif
     return rename(from, to) == 0;
 #endif
 }
