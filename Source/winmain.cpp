@@ -2548,6 +2548,13 @@ s32 __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lp
 
         UpdateWinXY();
         ApplyChangedScreenSettings();
+#if defined(GTA2_PORT)
+        // Port: LOADING while that save's level loads.
+        if (bDoFrontEnd)
+        {
+            PortOptionsMenu::ShowLoading(gFrontend);
+        }
+#endif
 
         while (true)
         {
@@ -2650,6 +2657,13 @@ s32 __stdcall GameWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lp
                             }
                             else
                             {
+#if defined(GTA2_PORT)
+                                // Port: LOADING while the game ends and the frontend loads.
+                                if (gGame_0x40->GetExitType() != GameExitType::CloseGameImmediately_1)
+                                {
+                                    PortRetry::ShowLoading();
+                                }
+#endif
                                 switch (gGame_0x40->GetExitType())
                                 {
                                     case GameExitType::CloseGameImmediately_1:

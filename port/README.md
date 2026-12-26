@@ -249,7 +249,8 @@ Saves are kept per city, in `player/`:
   lists the saves, even a single one: a tab per city (Left and
   Right, Q and E, or LB and RB), each save with its money, jobs passed and date, newest first.
   The pause menu's LOAD GAME (not in a bonus stage or a network game) first warns that the progress since the
-  last save will be lost; the game it leaves is not scored, as for RETRY.
+  last save will be lost; the game it leaves is not scored, as for RETRY. Both show LOADING until the level is ready,
+  as leaving a game does until the menu is.
 - With AUTOSAVE on, a new game in a city that has an autosave warns first: YOUR DOWNTOWN AUTOSAVE
   WILL BE REPLACED, CONTINUE or CANCEL.
 

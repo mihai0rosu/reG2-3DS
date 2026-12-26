@@ -788,6 +788,14 @@ void AfterGame(Frontend* pFrontend)
     }
 }
 
+void ShowLoading(Frontend* pFrontend)
+{
+    if (pFrontend->mState == FrontendState::Booting_Map_2)
+    {
+        pFrontend->Render();
+    }
+}
+
 void ResumeFileName(char_type* pFileName)
 {
     if (sResumeFile[0])

@@ -10,6 +10,9 @@
 #include "Ped.hpp"
 #include "Player.hpp"
 #include "ScriptManager.hpp"
+#include "TextTable.hpp"
+#include "dma_video.hpp"
+#include "gbh_graphics.hpp"
 #include "ScriptThread.hpp"
 #include "ScriptGosubStack.hpp"
 #include "ScriptStackFramePool.hpp"
@@ -27,6 +30,8 @@
 #if defined(GTA2_PORT_SDL)
 #include <SDL3/SDL_log.h>
 #endif
+
+EXTERN_GLOBAL(s16, word_7064D8); // the pause screen's font
 
 namespace PortRetry
 {
@@ -555,6 +560,23 @@ bool Running()
 bool Retrying()
 {
     return sRetrying;
+}
+
+void ShowLoading()
+{
+    // Twice: the 3DS draws its bottom screen, here black, in every other frame.
+    for (s32 i = 0; i < 2; i++)
+    {
+        pVid_ClearScreen(gVidSys, 0, 0, 0, 0, 0, gVidSys->field_48_rect_right, gVidSys->field_4C_rect_bottom);
+        MakeScreenTableAndSetWindow();
+        pgbh_BeginScene();
+        gHud_2B00->SetFullAmbient();
+        wchar_t* pText = gText_0x14->Find("loading");
+        DrawStringScaled(pText, Fix16(320 - Frontend::GetMaxTextWidth(pText, word_7064D8) / 2), Fix16(220), word_7064D8);
+        pgbh_EndScene();
+        FreeSurface();
+        pVid_FlipBuffers(gVidSys);
+    }
 }
 
 bool TakeRetry(char_type* pFileName, size_t size)

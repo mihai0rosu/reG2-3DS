@@ -46,6 +46,8 @@ bool Running();
 // The game ends, unscored, for the checkpoint or for that save (the pause menu's LOAD GAME).
 void Retry(const char_type* pFileName = NULL);
 bool Retrying();
+// LOADING on a black screen, over the game's last frame while that game ends and the frontend loads.
+void ShowLoading();
 // The frontend is back after the game RETRY ended: true once, with the save to boot.
 bool TakeRetry(char_type* pFileName, size_t size);
 } // namespace PortRetry
