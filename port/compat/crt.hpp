@@ -13,6 +13,13 @@ const char* port_resolve_path(const char* path, char* out);
 FILE* port_fopen(const char* path, const char* mode);
 int port_remove(const char* path);
 
+// macOS leaves a "._name" beside a file it copies to a FAT card or drive: never one of the game's, so the
+// wildcard searches skip it (a "._x.seq" counted as a second .seq file, which stops the game).
+inline bool port_IsMacMetadata(const char* name)
+{
+    return name[0] == '.' && name[1] == '_';
+}
+
 struct _finddata_t
 {
     unsigned attrib;

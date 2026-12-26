@@ -75,7 +75,7 @@ HANDLE WINAPI FindFirstFileA(LPCSTR pattern, LPWIN32_FIND_DATAA pData)
     {
         while (dirent* e = readdir(d))
         {
-            if (fnmatch(mask.c_str(), e->d_name, FNM_CASEFOLD) == 0)
+            if (!port_IsMacMetadata(e->d_name) && fnmatch(mask.c_str(), e->d_name, FNM_CASEFOLD) == 0)
             {
                 pFind->mNames.push_back(e->d_name);
             }

@@ -267,7 +267,7 @@ long _findfirst(const char* pattern, _finddata_t* pData)
     {
         while (dirent* e = readdir(d))
         {
-            if (fnmatch(mask.c_str(), e->d_name, FNM_CASEFOLD) == 0)
+            if (!port_IsMacMetadata(e->d_name) && fnmatch(mask.c_str(), e->d_name, FNM_CASEFOLD) == 0)
             {
                 state.mNames.push_back(e->d_name);
             }
