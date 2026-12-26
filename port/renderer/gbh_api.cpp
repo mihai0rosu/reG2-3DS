@@ -1706,7 +1706,8 @@ RTexture* Picture(s32 i, s32 width, s32 height, const u32* pRgba, u32 version)
         memset(gPictures, 0, sizeof(gPictures));
         gPicturesOwner = gRenderer;
     }
-    if (pRgba && (!gPictures[i] || gPictureVersions[i] != version))
+    // Again too if it did not fit: without its texture it draws white.
+    if (pRgba && (!gPictures[i] || gPictureVersions[i] != version || gRenderer->Evicted(gPictures[i])))
     {
         if (!gPictures[i])
         {

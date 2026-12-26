@@ -2585,7 +2585,9 @@ void C3DRenderer::UploadTexture(RTexture* pTex, s32 width, s32 height, const u32
     }
     // The game's textures may go to VRAM, by copies queued in the frame.
     const bool vram = p->mVram && pTex->mEvictable;
-    if (vram)
+    // Between frames, one the last frame drew (the minimap's, as the next level loads) waits for the next to begin: then
+    // its storage is written in place, and what the last level freed is back, rather than a second block sought.
+    if (vram || (pTex->mValid && pTex->mUsedFrame == p->mFrame))
     {
         p->BeginFrame();
     }
